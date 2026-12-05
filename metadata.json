@@ -1,0 +1,6 @@
+{
+  "name": "Kiko dan Telinga Istimewanya",
+  "description": "E-Book interaktif anak dengan narasi suara lembut, mode malam nyaman di mata, serta tata letak responsif otomatis untuk HP, tablet, dan Papan Informasi Digital (PID).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

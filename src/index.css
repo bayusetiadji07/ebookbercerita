@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+    --font-body: 'Nunito', ui-sans-serif, system-ui, sans-serif;
+    --canvas-bg: radial-gradient(circle at top, #E4F5F3 0%, #EDF6EA 48%, #FAF5E6 100%);
+    --paper-bg: #FFFDF7;
+    --paper-dot: rgba(180, 155, 110, 0.22);
+    --spine-shadow: rgba(92, 64, 32, 0.14);
+    --reader-scale: 1;
+  }
+
+  .dark {
+    --canvas-bg: radial-gradient(circle at top, #10171E 0%, #131B22 52%, #181D24 100%);
+    --paper-bg: #1B232C;
+    --paper-dot: rgba(235, 220, 185, 0.06);
+    --spine-shadow: rgba(0, 0, 0, 0.45);
+  }
+
+  html {
+    font-family: var(--font-body);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: var(--canvas-bg);
+    color: #1E293B;
+    overflow-x: hidden;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  .dark body {
+    color: #EAE4D7;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+/* Warm textured book paper for both day and eye-comfort night mode */
+.book-paper {
+  background-color: var(--paper-bg);
+  background-image: radial-gradient(var(--paper-dot) 0.75px, transparent 0.75px);
+  background-size: 18px 18px;
+  transition: background-color 240ms ease;
+}
+
+/* Center spine shadow for 2-page spread on tablet landscape / desktop / PID */
+@media (min-width: 900px) {
+  .book-left-spine {
+    box-shadow: inset -18px 0 28px -16px var(--spine-shadow);
+  }
+  .book-right-spine {
+    box-shadow: inset 18px 0 28px -16px var(--spine-shadow);
+  }
+}
+
+/* Page turn animations (respects reduced motion) */
+@keyframes pageTurnNext {
+  0% {
+    opacity: 0.45;
+    transform: perspective(1400px) rotateY(-6deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes pageTurnPrev {
+  0% {
+    opacity: 0.45;
+    transform: perspective(1400px) rotateY(6deg) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) rotateY(0deg) scale(1);
+  }
+}
+
+.animate-turn-next {
+  animation: pageTurnNext 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-turn-prev {
+  animation: pageTurnPrev 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-turn-next,
+  .animate-turn-prev,
+  .wave-bar {
+    animation: none !important;
+  }
+}
+
+/* Audio equalizer bars shown only while actively narrating */
+@keyframes soundWave {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.wave-bar {
+  animation: soundWave 0.85s ease-in-out infinite;
+  transform-origin: bottom;
+}
+.wave-bar:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.wave-bar:nth-child(3) {
+  animation-delay: 0.28s;
+}
+.wave-bar:nth-child(4) {
+  animation-delay: 0.42s;
+}
+
+/* Fluid typography helpers scaling seamlessly across HP, Tablet, Desktop, and 4K PID */
+.reader-heading {
+  font-size: calc(clamp(1.25rem, 1.35vw + 0.7rem, 2.35rem) * var(--reader-scale));
+  line-height: 1.24;
+  text-wrap: balance;
+}
+
+.reader-prose {
+  font-size: calc(clamp(1.02rem, 0.95vw + 0.65rem, 1.72rem) * var(--reader-scale));
+  line-height: 1.65;
+}
+
+.reader-prompt {
+  font-size: calc(clamp(0.84rem, 0.5vw + 0.62rem, 1.2rem) * var(--reader-scale));
+  line-height: 1.55;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(217, 119, 6, 0.45);
+  border-radius: 999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(245, 158, 11, 0.35);
+}

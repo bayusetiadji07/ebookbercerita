@@ -1,5 +1,5 @@
-import { Moon, Sun, Volume2, X } from "lucide-react";
-import { VoiceSettings } from "../utils/soundEngine";
+import { CloudRain, Moon, MoonStar, Sparkles, Sun, Trees, Volume2, X } from "lucide-react";
+import { AmbienceMode, VoiceSettings } from "../utils/soundEngine";
 
 export type TextScaleOption = 0.9 | 1 | 1.15 | 1.3;
 
@@ -12,6 +12,12 @@ interface SettingsModalProps {
   onChangeTextScale: (scale: TextScaleOption) => void;
   voiceSettings: VoiceSettings;
   onChangeVoiceSettings: (next: VoiceSettings) => void;
+  ambienceEnabled: boolean;
+  onToggleAmbience: () => void;
+  ambienceMode: AmbienceMode;
+  onChangeAmbienceMode: (mode: AmbienceMode) => void;
+  ambienceVolume: number;
+  onChangeAmbienceVolume: (vol: number) => void;
   voices: SpeechSynthesisVoice[];
   onTestVoice: () => void;
 }
@@ -23,6 +29,13 @@ const SCALE_OPTIONS: { label: string; value: TextScaleOption }[] = [
   { label: "PID Ekstra", value: 1.3 }
 ];
 
+const AMBIENCE_OPTIONS: { label: string; value: AmbienceMode; icon: "auto" | "forest" | "rain" | "evening" }[] = [
+  { label: "Otomatis", value: "auto", icon: "auto" },
+  { label: "Burung Hutan", value: "forest", icon: "forest" },
+  { label: "Hujan Hutan", value: "rain", icon: "rain" },
+  { label: "Senja Hutan", value: "evening", icon: "evening" }
+];
+
 export function SettingsModal({
   open,
   onClose,
@@ -32,6 +45,12 @@ export function SettingsModal({
   onChangeTextScale,
   voiceSettings,
   onChangeVoiceSettings,
+  ambienceEnabled,
+  onToggleAmbience,
+  ambienceMode,
+  onChangeAmbienceMode,
+  ambienceVolume,
+  onChangeAmbienceVolume,
   voices,
   onTestVoice
 }: SettingsModalProps) {
@@ -231,6 +250,72 @@ export function SettingsModal({
               }
               className="w-full accent-emerald-600"
             />
+          </div>
+
+          {/* Environmental Soundscape Layer */}
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                  Efek Suara Lingkungan (Bersamaan dengan Narasi)
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Kicauan burung, angin hutan, atau rintik hujan lembut.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onToggleAmbience}
+                aria-pressed={ambienceEnabled}
+                className={`min-h-[36px] px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 transition-colors ${
+                  ambienceEnabled
+                    ? "bg-emerald-700 border-emerald-700 text-white dark:bg-emerald-600 dark:border-emerald-600"
+                    : "bg-slate-100 border-slate-300 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300"
+                }`}
+              >
+                {ambienceEnabled ? "Aktif" : "Nonaktif"}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              {AMBIENCE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => onChangeAmbienceMode(opt.value)}
+                  className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                    ambienceMode === opt.value
+                      ? "bg-sky-100 border-sky-400 text-sky-950 dark:bg-sky-900/50 dark:border-sky-500 dark:text-sky-100"
+                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {opt.icon === "auto" && <Sparkles className="w-3.5 h-3.5 shrink-0" />}
+                  {opt.icon === "forest" && <Trees className="w-3.5 h-3.5 shrink-0" />}
+                  {opt.icon === "rain" && <CloudRain className="w-3.5 h-3.5 shrink-0" />}
+                  {opt.icon === "evening" && <MoonStar className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
+                <label htmlFor="ambienceVolSlider">Volume Efek Lingkungan</label>
+                <span className="text-sky-700 dark:text-sky-400 tabular-nums">
+                  {Math.round(ambienceVolume * 100)}%
+                </span>
+              </div>
+              <input
+                id="ambienceVolSlider"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={ambienceVolume}
+                onChange={(e) => onChangeAmbienceVolume(parseFloat(e.target.value))}
+                className="w-full accent-sky-600"
+              />
+            </div>
           </div>
 
           <div className="flex gap-2.5 pt-2">

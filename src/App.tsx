@@ -7,8 +7,12 @@ import { QuizSection } from "./components/QuizSection";
 import { SettingsModal, TextScaleOption } from "./components/SettingsModal";
 import { CharacterLine, MoralValue, STORY_PAGES } from "./data/ebookData";
 import {
+  AmbienceEngine,
+  AmbienceMode,
   SoundEngine,
   VoiceSettings,
+  getAmbienceSceneForPage,
+  getAmbienceSceneLabel,
   getBestSoftVoice,
   getSortedVoices,
   speakShortText,
@@ -54,6 +58,29 @@ export default function App() {
 
   // Audio & Narration State
   const [bgmPlaying, setBgmPlaying] = useState(false);
+  const [ambienceEnabled, setAmbienceEnabled] = useState(false);
+  const [ambienceMode, setAmbienceMode] = useState<AmbienceMode>(() => {
+    if (typeof window === "undefined") return "auto";
+    try {
+      const saved = localStorage.getItem("kiko_ambience_mode");
+      if (saved === "auto" || saved === "forest" || saved === "rain" || saved === "evening") {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return "auto";
+  });
+  const [ambienceVolume, setAmbienceVolume] = useState<number>(() => {
+    if (typeof window === "undefined") return 0.45;
+    try {
+      const saved = parseFloat(localStorage.getItem("kiko_ambience_vol") || "0.45");
+      if (!Number.isNaN(saved) && saved >= 0 && saved <= 1) return saved;
+    } catch {
+      // Ignore storage access errors
+    }
+    return 0.45;
+  });
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [activeSentenceIdx, setActiveSentenceIdx] = useState<number | null>(null);
   const [autoPlay, setAutoPlay] = useState(false);
@@ -166,6 +193,7 @@ export default function App() {
 
       setIsSpeaking(true);
       SoundEngine.duckBGM();
+      AmbienceEngine.duck();
 
       const speakNextSentence = (useFallbackVoice = false) => {
         if (speechCancelledRef.current || sIdx >= sentences.length) {
@@ -173,6 +201,7 @@ export default function App() {
             setIsSpeaking(false);
             setActiveSentenceIdx(null);
             SoundEngine.unduckBGM();
+            AmbienceEngine.unduck();
 
             if (autoPlayRef.current && pageIdx < STORY_PAGES.length - 1) {
               window.setTimeout(() => {
@@ -363,10 +392,63 @@ export default function App() {
     SoundEngine.setVolume(next.bgmVolume);
   };
 
+  const activeAmbienceScene =
+    ambienceMode === "auto" ? getAmbienceSceneForPage(currentPage) : ambienceMode;
+
+  // Keep environmental soundscape synced with current page/mode/volume when enabled
+  useEffect(() => {
+    if (ambienceEnabled) {
+      AmbienceEngine.start(activeAmbienceScene, ambienceVolume);
+    } else {
+      AmbienceEngine.stop();
+    }
+  }, [activeAmbienceScene, ambienceEnabled, ambienceVolume]);
+
+  // Persist ambience preferences
+  useEffect(() => {
+    try {
+      localStorage.setItem("kiko_ambience_mode", ambienceMode);
+      localStorage.setItem("kiko_ambience_vol", String(ambienceVolume));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [ambienceMode, ambienceVolume]);
+
+  const handleToggleAmbience = () => {
+    setAmbienceEnabled((prev) => {
+      const next = !prev;
+      if (next) {
+        const scene = ambienceMode === "auto" ? getAmbienceSceneForPage(currentPage) : ambienceMode;
+        AmbienceEngine.start(scene, ambienceVolume);
+        showToast(`Efek suara ${getAmbienceSceneLabel(scene)} diaktifkan.`);
+      } else {
+        AmbienceEngine.stop();
+        showToast("Efek suara lingkungan dimatikan.");
+      }
+      return next;
+    });
+  };
+
+  const handleChangeAmbienceMode = (mode: AmbienceMode) => {
+    setAmbienceMode(mode);
+    if (!ambienceEnabled) {
+      setAmbienceEnabled(true);
+      const scene = mode === "auto" ? getAmbienceSceneForPage(currentPage) : mode;
+      AmbienceEngine.start(scene, ambienceVolume);
+      showToast(`Efek suara ${getAmbienceSceneLabel(scene)} diaktifkan.`);
+    }
+  };
+
+  const handleChangeAmbienceVolume = (vol: number) => {
+    setAmbienceVolume(vol);
+    AmbienceEngine.setVolume(vol);
+  };
+
   // Cleanup audio on unmount
   useEffect(() => {
     return () => {
       SoundEngine.stop();
+      AmbienceEngine.stop();
       stopAllSpeech();
     };
   }, []);
@@ -395,6 +477,8 @@ export default function App() {
         onToggleDark={handleToggleDark}
         bgmPlaying={bgmPlaying}
         onToggleBgm={handleToggleBgm}
+        ambienceEnabled={ambienceEnabled}
+        onToggleAmbience={handleToggleAmbience}
         isFullscreen={isFullscreen}
         onToggleFullscreen={handleToggleFullscreen}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -453,12 +537,15 @@ export default function App() {
             isSpeaking={isSpeaking}
             activeSentenceIdx={activeSentenceIdx}
             autoPlay={autoPlay}
+            ambienceEnabled={ambienceEnabled}
+            activeAmbienceScene={activeAmbienceScene}
             onSelectPage={(idx) => goToPage(idx)}
             onPrevPage={handlePrevPage}
             onNextPage={handleNextPage}
             onToggleNarration={handleToggleNarration}
             onReplayPage={() => speakPageAtIndex(currentPage)}
             onToggleAutoPlay={handleToggleAutoPlay}
+            onToggleAmbience={handleToggleAmbience}
             onGreetCharacter={handleGreetCharacter}
           />
         )}
@@ -487,6 +574,12 @@ export default function App() {
         onChangeTextScale={setTextScale}
         voiceSettings={voiceSettings}
         onChangeVoiceSettings={handleVoiceSettingsChange}
+        ambienceEnabled={ambienceEnabled}
+        onToggleAmbience={handleToggleAmbience}
+        ambienceMode={ambienceMode}
+        onChangeAmbienceMode={handleChangeAmbienceMode}
+        ambienceVolume={ambienceVolume}
+        onChangeAmbienceVolume={handleChangeAmbienceVolume}
         voices={voices}
         onTestVoice={() =>
           handleShortSpeak(

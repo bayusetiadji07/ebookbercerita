@@ -1,17 +1,21 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
+  CloudRain,
   ImageOff,
   Lightbulb,
+  MoonStar,
   Pause,
   Play,
   RotateCcw,
   Sparkles,
+  Trees,
   Volume2,
   X
 } from "lucide-react";
 import { CharacterLine, STORY_PAGES } from "../data/ebookData";
+import { AmbienceScene, getAmbienceSceneLabel } from "../utils/soundEngine";
 
 interface BookReaderProps {
   currentPage: number;
@@ -19,12 +23,15 @@ interface BookReaderProps {
   isSpeaking: boolean;
   activeSentenceIdx: number | null;
   autoPlay: boolean;
+  ambienceEnabled: boolean;
+  activeAmbienceScene: AmbienceScene;
   onSelectPage: (idx: number) => void;
   onPrevPage: () => void;
   onNextPage: () => void;
   onToggleNarration: () => void;
   onReplayPage: () => void;
   onToggleAutoPlay: () => void;
+  onToggleAmbience: () => void;
   onGreetCharacter: (char: CharacterLine) => void;
 }
 
@@ -34,18 +41,58 @@ export function BookReader({
   isSpeaking,
   activeSentenceIdx,
   autoPlay,
+  ambienceEnabled,
+  activeAmbienceScene,
   onSelectPage,
   onPrevPage,
   onNextPage,
   onToggleNarration,
   onReplayPage,
   onToggleAutoPlay,
+  onToggleAmbience,
   onGreetCharacter
 }: BookReaderProps) {
   const pageData = STORY_PAGES[currentPage];
   const [activeBubble, setActiveBubble] = useState<CharacterLine | null>(null);
   const [imgErrorPage, setImgErrorPage] = useState<number | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const prevPageRef = useRef<number>(currentPage);
+  const [flipState, setFlipState] = useState<{
+    fromIdx: number;
+    toIdx: number;
+    direction: "next" | "prev";
+    id: number;
+  } | null>(null);
+
+  // Preload adjacent illustrations so 3D flip faces render instantly without flicker
+  useEffect(() => {
+    [currentPage - 1, currentPage + 1].forEach((idx) => {
+      const target = STORY_PAGES[idx];
+      if (target) {
+        const img = new Image();
+        img.src = target.imageSrc;
+      }
+    });
+  }, [currentPage]);
+
+  // Trigger 3D physical page-flip animation whenever currentPage changes
+  useEffect(() => {
+    const prevIdx = prevPageRef.current;
+    if (prevIdx !== currentPage) {
+      const dir: "next" | "prev" =
+        turnDirection || (currentPage > prevIdx ? "next" : "prev");
+      const id = Date.now();
+      setFlipState({ fromIdx: prevIdx, toIdx: currentPage, direction: dir, id });
+      prevPageRef.current = currentPage;
+
+      const timer = window.setTimeout(() => {
+        setFlipState((curr) => (curr && curr.id === id ? null : curr));
+      }, 630);
+
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [currentPage, turnDirection]);
 
   const handlePageSelect = (idx: number) => {
     setActiveBubble(null);
@@ -78,12 +125,11 @@ export function BookReader({
   };
 
   const isLastPage = currentPage === STORY_PAGES.length - 1;
-  const turnClass =
-    turnDirection === "next"
+  const mobileTurnClass = flipState
+    ? flipState.direction === "next"
       ? "animate-turn-next"
-      : turnDirection === "prev"
-      ? "animate-turn-prev"
-      : "";
+      : "animate-turn-prev"
+    : "";
 
   return (
     <section
@@ -92,12 +138,11 @@ export function BookReader({
     >
       {/* Open Storybook Frame: Fluidly scales from Mobile to Tablet to 4K PID */}
       <div
-        key={currentPage}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className={`w-full max-w-[min(96vw,1660px)] rounded-2xl sm:rounded-3xl bg-amber-800/90 dark:bg-slate-800/95 p-1.5 sm:p-3 2xl:p-4 shadow-xl border-2 sm:border-4 border-amber-900/35 dark:border-slate-700/80 transition-colors ${turnClass}`}
+        className={`w-full max-w-[min(96vw,1660px)] rounded-2xl sm:rounded-3xl bg-amber-800/90 dark:bg-slate-800/95 p-1.5 sm:p-3 2xl:p-4 shadow-xl border-2 sm:border-4 border-amber-900/35 dark:border-slate-700/80 transition-colors ${mobileTurnClass}`}
       >
-        <div className="grid grid-cols-1 min-[900px]:grid-cols-12 rounded-xl sm:rounded-2xl overflow-hidden bg-[#FFFDF7] dark:bg-[#1B232C] border border-amber-200/70 dark:border-slate-700/60">
+        <div className="relative grid grid-cols-1 min-[900px]:grid-cols-12 rounded-xl sm:rounded-2xl overflow-hidden bg-[#FFFDF7] dark:bg-[#1B232C] border border-amber-200/70 dark:border-slate-700/60">
           {/* LEFT PAGE: Interactive Story Illustration */}
           <div className="min-[900px]:col-span-6 book-paper book-left-spine p-3 sm:p-5 2xl:p-7 flex flex-col justify-between gap-3 border-b min-[900px]:border-b-0 min-[900px]:border-r border-amber-200/80 dark:border-slate-700/80">
             {/* Top Page Caption (Zero-Pill Typography) */}
@@ -313,8 +358,103 @@ export function BookReader({
                 <Play className="w-3.5 h-3.5 shrink-0" />
                 <span>{autoPlay ? "Auto-Lanjut: Aktif" : "Auto-Lanjut"}</span>
               </button>
+
+              <button
+                type="button"
+                onClick={onToggleAmbience}
+                aria-pressed={ambienceEnabled}
+                title={`Efek suara lingkungan (${getAmbienceSceneLabel(activeAmbienceScene)}) bersamaan dengan narasi`}
+                className={`min-h-[46px] 2xl:min-h-[54px] px-3.5 sm:px-4 rounded-xl font-bold text-xs sm:text-sm 2xl:text-base border transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                  ambienceEnabled
+                    ? "bg-sky-100 border-sky-400 text-sky-950 dark:bg-sky-900/45 dark:border-sky-600 dark:text-sky-200"
+                    : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-300"
+                }`}
+              >
+                {activeAmbienceScene === "rain" ? (
+                  <CloudRain className="w-4 h-4 shrink-0" />
+                ) : activeAmbienceScene === "evening" ? (
+                  <MoonStar className="w-4 h-4 shrink-0" />
+                ) : (
+                  <Trees className="w-4 h-4 shrink-0" />
+                )}
+                <span>
+                  {ambienceEnabled
+                    ? `${getAmbienceSceneLabel(activeAmbienceScene)}`
+                    : "Suara Alam"}
+                </span>
+              </button>
             </div>
           </div>
+
+          {/* Realistic 3D Physical Book Flip Overlay (Tablet Landscape / Desktop / PID >= 900px) */}
+          {flipState && (
+            <div
+              key={flipState.id}
+              aria-hidden="true"
+              className="hidden min-[900px]:block absolute inset-0 z-30 pointer-events-none book-stage-3d"
+            >
+              {/* Static half covering the underlying destination opposite side until the leaf lands */}
+              {flipState.direction === "next" ? (
+                <div className="absolute inset-y-0 left-0 w-1/2 z-10 overflow-hidden">
+                  <LeftFlipFace page={STORY_PAGES[flipState.fromIdx]} />
+                </div>
+              ) : (
+                <div className="absolute inset-y-0 right-0 w-1/2 z-10 overflow-hidden">
+                  <RightFlipFace page={STORY_PAGES[flipState.fromIdx]} />
+                </div>
+              )}
+
+              {/* Subtle cast shadow on the newly revealed underlying page */}
+              <div
+                className={`absolute inset-y-0 w-1/2 z-10 animate-under-shadow ${
+                  flipState.direction === "next"
+                    ? "right-0 bg-gradient-to-r from-black/45 via-black/15 to-transparent"
+                    : "left-0 bg-gradient-to-l from-black/45 via-black/15 to-transparent"
+                }`}
+              />
+
+              {/* Double-sided 3D turning leaf hinged at the center spine */}
+              <div
+                className={`absolute inset-y-0 w-1/2 z-20 flip-leaf-3d ${
+                  flipState.direction === "next"
+                    ? "right-0 animate-leaf-next"
+                    : "left-0 animate-leaf-prev"
+                }`}
+              >
+                {/* Front Face of turning sheet */}
+                <div className="absolute inset-0 flip-face overflow-hidden">
+                  {flipState.direction === "next" ? (
+                    <RightFlipFace page={STORY_PAGES[flipState.fromIdx]} />
+                  ) : (
+                    <LeftFlipFace page={STORY_PAGES[flipState.fromIdx]} />
+                  )}
+                  <div
+                    className={`absolute inset-0 animate-curl-shade ${
+                      flipState.direction === "next"
+                        ? "bg-gradient-to-r from-black/35 via-transparent to-black/10"
+                        : "bg-gradient-to-l from-black/35 via-transparent to-black/10"
+                    }`}
+                  />
+                </div>
+
+                {/* Back Face of turning sheet (pre-rotated 180deg) */}
+                <div className="absolute inset-0 flip-face flip-face-back overflow-hidden">
+                  {flipState.direction === "next" ? (
+                    <LeftFlipFace page={STORY_PAGES[flipState.toIdx]} />
+                  ) : (
+                    <RightFlipFace page={STORY_PAGES[flipState.toIdx]} />
+                  )}
+                  <div
+                    className={`absolute inset-0 animate-curl-shade ${
+                      flipState.direction === "next"
+                        ? "bg-gradient-to-l from-black/30 via-transparent to-black/10"
+                        : "bg-gradient-to-r from-black/30 via-transparent to-black/10"
+                    }`}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -380,5 +520,105 @@ export function BookReader({
         </div>
       </div>
     </section>
+  );
+}
+
+function LeftFlipFace({ page }: { page: (typeof STORY_PAGES)[number] }) {
+  return (
+    <div className="w-full h-full book-paper book-left-spine p-3 sm:p-5 2xl:p-7 flex flex-col justify-between gap-3 border-r border-amber-200/80 dark:border-slate-700/80">
+      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm 2xl:text-base">
+        <span className="font-display font-semibold text-emerald-800 dark:text-emerald-300 truncate">
+          {page.sceneBadge}
+        </span>
+        <span className="font-semibold text-amber-800/90 dark:text-amber-300/90 flex items-center gap-1 whitespace-nowrap shrink-0">
+          <Sparkles className="w-3.5 h-3.5 shrink-0" />
+          <span>Ketuk tokoh di bawah</span>
+        </span>
+      </div>
+
+      <div className="relative mx-auto w-full max-w-[min(42vw,520px)] 2xl:max-w-[min(38vw,620px)] aspect-[3/4] max-h-[64dvh] rounded-xl sm:rounded-2xl overflow-hidden border-2 sm:border-4 border-white dark:border-slate-700 shadow-md bg-amber-50 dark:bg-slate-800">
+        <img
+          src={page.imageSrc}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover select-none dark:brightness-[0.88] dark:contrast-[0.98]"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+        {page.characters.map((char) => (
+          <span
+            key={char.name}
+            className="min-h-[40px] px-3 py-1.5 rounded-xl border bg-white/90 border-amber-200/90 text-slate-700 dark:bg-slate-800/90 dark:border-slate-700 dark:text-slate-200 text-xs sm:text-sm 2xl:text-base font-bold flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <span>{char.emoji}</span>
+            <span>{char.name}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function RightFlipFace({ page }: { page: (typeof STORY_PAGES)[number] }) {
+  return (
+    <div className="w-full h-full book-paper book-right-spine p-4 sm:p-6 min-[900px]:p-7 2xl:p-10 flex flex-col justify-between gap-4 sm:gap-5">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-amber-200/80 dark:border-slate-700/80">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-9 h-9 2xl:w-11 2xl:h-11 rounded-xl bg-amber-500 dark:bg-amber-600 text-white font-display font-bold flex items-center justify-center text-sm 2xl:text-lg tabular-nums shrink-0 shadow-sm">
+            {page.page}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm 2xl:text-base font-bold text-amber-800 dark:text-amber-300 tabular-nums truncate">
+              {page.chapterLabel}
+            </p>
+            <p className="text-xs 2xl:text-sm text-slate-600 dark:text-slate-400 font-semibold truncate">
+              {page.moodLabel}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="my-auto flex flex-col justify-center gap-4 2xl:gap-6">
+        <p className="font-display font-bold reader-heading text-emerald-950 dark:text-amber-100">
+          {page.heading}
+        </p>
+        <div className="bg-amber-50/80 dark:bg-slate-800/70 border border-amber-200/90 dark:border-slate-700 rounded-2xl p-4 sm:p-5 2xl:p-7">
+          <p className="reader-prose font-semibold text-slate-800 dark:text-[#EAE4D7] tracking-[0.01em]">
+            {page.sentences.join(" ")}
+          </p>
+        </div>
+        <div className="bg-emerald-50/85 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl p-3.5 sm:p-4 2xl:p-5 flex items-start gap-3">
+          <Lightbulb className="w-5 h-5 2xl:w-6 2xl:h-6 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-300">
+              Ayo Berpikir &amp; Belajar
+            </p>
+            <p className="reader-prompt text-emerald-950 dark:text-emerald-100/90 font-semibold mt-1">
+              {page.learningPrompt}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-amber-200/80 dark:border-slate-700/80 flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <div className="flex-1 min-w-[170px] min-h-[46px] 2xl:min-h-[54px] py-2.5 px-4 rounded-xl bg-emerald-700 dark:bg-emerald-600 text-white font-display font-bold text-sm sm:text-base 2xl:text-lg shadow-sm flex items-center justify-center gap-2 whitespace-nowrap">
+          <Volume2 className="w-4 h-4 2xl:w-5 2xl:h-5 shrink-0" />
+          <span>Dengarkan Cerita</span>
+        </div>
+        <div className="min-h-[46px] 2xl:min-h-[54px] px-3.5 sm:px-4 rounded-xl bg-amber-100 dark:bg-slate-800 text-amber-950 dark:text-amber-200 font-bold text-xs sm:text-sm 2xl:text-base border border-amber-300/80 dark:border-slate-700 flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <RotateCcw className="w-4 h-4 shrink-0" />
+          <span className="hidden sm:inline">Ulangi</span>
+        </div>
+        <div className="min-h-[46px] 2xl:min-h-[54px] px-3.5 sm:px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs sm:text-sm 2xl:text-base border border-slate-300 dark:border-slate-700 flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <Play className="w-3.5 h-3.5 shrink-0" />
+          <span>Auto-Lanjut</span>
+        </div>
+        <div className="min-h-[46px] 2xl:min-h-[54px] px-3.5 sm:px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs sm:text-sm 2xl:text-base border border-slate-300 dark:border-slate-700 flex items-center justify-center gap-1.5 whitespace-nowrap">
+          <Trees className="w-4 h-4 shrink-0" />
+          <span>Suara Alam</span>
+        </div>
+      </div>
+    </div>
   );
 }

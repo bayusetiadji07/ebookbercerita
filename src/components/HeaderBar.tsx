@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   Star,
   Sun,
+  Trees,
   VolumeX
 } from "lucide-react";
 
@@ -20,6 +21,8 @@ interface HeaderBarProps {
   onToggleDark: () => void;
   bgmPlaying: boolean;
   onToggleBgm: () => void;
+  ambienceEnabled: boolean;
+  onToggleAmbience: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
   onOpenSettings: () => void;
@@ -32,6 +35,8 @@ export function HeaderBar({
   onToggleDark,
   bgmPlaying,
   onToggleBgm,
+  ambienceEnabled,
+  onToggleAmbience,
   isFullscreen,
   onToggleFullscreen,
   onOpenSettings
@@ -119,11 +124,29 @@ export function HeaderBar({
             <span className="hidden lg:inline">{isDark ? "Mode Siang" : "Mode Malam"}</span>
           </button>
 
+          {/* Environmental Soundscape Toggle */}
+          <button
+            type="button"
+            onClick={onToggleAmbience}
+            aria-label={ambienceEnabled ? "Matikan efek suara lingkungan" : "Nyalakan efek suara lingkungan"}
+            aria-pressed={ambienceEnabled}
+            title={ambienceEnabled ? "Suara Lingkungan Aktif" : "Aktifkan Suara Alam Hutan"}
+            className={`min-h-[40px] min-w-[40px] px-2.5 sm:px-3 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
+              ambienceEnabled
+                ? "bg-emerald-100 border-emerald-300 text-emerald-900 dark:bg-emerald-900/40 dark:border-emerald-700 dark:text-emerald-200"
+                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-700"
+            }`}
+          >
+            <Trees className="w-4 h-4 shrink-0" />
+            <span className="hidden xl:inline">{ambienceEnabled ? "Suara Alam: Aktif" : "Suara Alam"}</span>
+          </button>
+
           {/* BGM Toggle */}
           <button
             type="button"
             onClick={onToggleBgm}
             aria-label={bgmPlaying ? "Matikan musik latar" : "Nyalakan musik latar"}
+            aria-pressed={bgmPlaying}
             title={bgmPlaying ? "Musik Latar Aktif" : "Musik Latar Mati"}
             className={`min-h-[40px] min-w-[40px] px-2.5 sm:px-3 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 ${
               bgmPlaying

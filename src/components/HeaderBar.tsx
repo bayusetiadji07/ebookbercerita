@@ -170,15 +170,21 @@ export function HeaderBar({
             <span className="hidden xl:inline">Tampilan &amp; Suara</span>
           </button>
 
-          {/* Fullscreen Toggle (helpful on Tablet & PID Smartboard) */}
+          {/* Fullscreen Toggle (HP, Tablet, Desktop & PID) */}
           <button
             type="button"
             onClick={onToggleFullscreen}
-            aria-label={isFullscreen ? "Keluar layar penuh" : "Mode layar penuh"}
-            title={isFullscreen ? "Keluar Layar Penuh" : "Layar Penuh (PID / Tablet)"}
-            className="hidden sm:flex min-h-[40px] min-w-[40px] px-2.5 rounded-xl border border-amber-200 dark:border-slate-700 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-900 dark:text-slate-200 items-center justify-center shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+            aria-label={isFullscreen ? "Keluar layar penuh" : "Aktifkan mode layar penuh"}
+            aria-pressed={isFullscreen}
+            title={isFullscreen ? "Keluar Layar Penuh" : "Mode Layar Penuh (Fullscreen)"}
+            className={`min-h-[40px] min-w-[40px] px-2.5 sm:px-3 rounded-xl border text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+              isFullscreen
+                ? "bg-amber-500 border-amber-600 text-white"
+                : "border-amber-200 dark:border-slate-700 bg-amber-50 hover:bg-amber-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-amber-900 dark:text-slate-200"
+            }`}
           >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            {isFullscreen ? <Minimize2 className="w-4 h-4 shrink-0" /> : <Maximize2 className="w-4 h-4 shrink-0" />}
+            <span className="hidden xl:inline">{isFullscreen ? "Keluar Fullscreen" : "Fullscreen"}</span>
           </button>
         </div>
       </div>

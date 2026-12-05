@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, Heart, Star } from "lucide-react";
+import { BookOpen, Heart, Minimize2, Moon, SlidersHorizontal, Star, Sun } from "lucide-react";
 import { BookReader } from "./components/BookReader";
 import { AppTab, HeaderBar } from "./components/HeaderBar";
 import { MoralSection } from "./components/MoralSection";
@@ -137,13 +137,32 @@ export default function App() {
     }
   }, [textScale]);
 
-  // Sync Fullscreen listener
+  const nativeFsRequestedRef = useRef(false);
+
+  // Sync native browser Fullscreen API exit (e.g. Esc key or swipe down)
   useEffect(() => {
+    const getFsElement = () =>
+      document.fullscreenElement ||
+      (document as unknown as { webkitFullscreenElement?: Element | null }).webkitFullscreenElement ||
+      null;
+
     const handleFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const fsActive = Boolean(getFsElement());
+      if (fsActive) {
+        nativeFsRequestedRef.current = true;
+        setIsFullscreen(true);
+      } else if (nativeFsRequestedRef.current) {
+        nativeFsRequestedRef.current = false;
+        setIsFullscreen(false);
+      }
     };
+
     document.addEventListener("fullscreenchange", handleFsChange);
-    return () => document.removeEventListener("fullscreenchange", handleFsChange);
+    document.addEventListener("webkitfullscreenchange", handleFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFsChange);
+      document.removeEventListener("webkitfullscreenchange", handleFsChange);
+    };
   }, []);
 
   // Load available speech synthesis voices
@@ -289,13 +308,66 @@ export default function App() {
     }
   }, [goToPage, stopSpeaking]);
 
-  // Keyboard navigation for Desktop & PID smartboard remotes
+  const handleToggleFullscreen = useCallback(async () => {
+    const docEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const hasNativeFs = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+
+    if (!isFullscreen) {
+      setIsFullscreen(true);
+      if (!hasNativeFs) {
+        try {
+          if (docEl.requestFullscreen) {
+            await docEl.requestFullscreen();
+          } else if (docEl.webkitRequestFullscreen) {
+            await docEl.webkitRequestFullscreen();
+          }
+        } catch {
+          // Immersive full-viewport mode remains active even when iframe/iOS blocks native fullscreen
+        }
+      }
+      showToast("Mode Fullscreen aktif. Tekan Esc atau tombol Keluar untuk kembali.");
+    } else {
+      nativeFsRequestedRef.current = false;
+      setIsFullscreen(false);
+      if (hasNativeFs) {
+        try {
+          if (doc.exitFullscreen) {
+            await doc.exitFullscreen();
+          } else if (doc.webkitExitFullscreen) {
+            await doc.webkitExitFullscreen();
+          }
+        } catch {
+          // Ignore exit errors
+        }
+      }
+    }
+  }, [isFullscreen, showToast]);
+
+  // Keyboard navigation & Fullscreen shortcuts (ArrowLeft, ArrowRight, F, Escape)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA")) {
         return;
       }
+
+      if (e.key === "Escape" && isFullscreen && !settingsOpen) {
+        void handleToggleFullscreen();
+        return;
+      }
+
+      if ((e.key === "f" || e.key === "F") && !settingsOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        void handleToggleFullscreen();
+        return;
+      }
+
       if (activeTab !== "ebook" || settingsOpen) return;
 
       if (e.key === "ArrowLeft") {
@@ -308,7 +380,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeTab, handleNextPage, handlePrevPage, settingsOpen]);
+  }, [activeTab, handleNextPage, handlePrevPage, handleToggleFullscreen, isFullscreen, settingsOpen]);
 
   const handleSwitchTab = (tab: AppTab) => {
     stopSpeaking();
@@ -338,18 +410,6 @@ export default function App() {
       }
       return next;
     });
-  };
-
-  const handleToggleFullscreen = async () => {
-    try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-      } else {
-        await document.exitFullscreen();
-      }
-    } catch {
-      showToast("Mode layar penuh tidak didukung di tampilan ini.");
-    }
   };
 
   const handleToggleNarration = () => {
@@ -470,26 +530,67 @@ export default function App() {
         ))}
       </div>
 
-      <HeaderBar
-        activeTab={activeTab}
-        onSwitchTab={handleSwitchTab}
-        isDark={isDark}
-        onToggleDark={handleToggleDark}
-        bgmPlaying={bgmPlaying}
-        onToggleBgm={handleToggleBgm}
-        ambienceEnabled={ambienceEnabled}
-        onToggleAmbience={handleToggleAmbience}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={handleToggleFullscreen}
-        onOpenSettings={() => setSettingsOpen(true)}
-      />
+      {!isFullscreen ? (
+        <HeaderBar
+          activeTab={activeTab}
+          onSwitchTab={handleSwitchTab}
+          isDark={isDark}
+          onToggleDark={handleToggleDark}
+          bgmPlaying={bgmPlaying}
+          onToggleBgm={handleToggleBgm}
+          ambienceEnabled={ambienceEnabled}
+          onToggleAmbience={handleToggleAmbience}
+          isFullscreen={isFullscreen}
+          onToggleFullscreen={handleToggleFullscreen}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+      ) : (
+        <div className="fixed top-3 right-3 z-40 flex items-center gap-1.5 p-1.5 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-amber-200/80 dark:border-slate-700 shadow-lg">
+          <button
+            type="button"
+            onClick={handleToggleDark}
+            aria-label={isDark ? "Aktifkan Mode Siang" : "Aktifkan Mode Malam"}
+            title={isDark ? "Mode Siang" : "Mode Malam"}
+            className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-amber-200 flex items-center justify-center transition-colors"
+          >
+            {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+          </button>
 
-      <main className="flex-1 w-full max-w-[min(98vw,1720px)] mx-auto px-2.5 sm:px-6 py-3 sm:py-5 2xl:py-7 flex flex-col justify-center gap-3">
-        {/* Mobile-only non-sticky 3-tab switcher (keeps mobile sticky header well below 15% cap) */}
-        <nav
-          aria-label="Navigasi bagian e-book"
-          className="md:hidden grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-amber-100/80 dark:bg-slate-800/90 border border-amber-200/80 dark:border-slate-700"
-        >
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Pengaturan Tampilan dan Suara"
+            title="Pengaturan"
+            className="min-h-[40px] min-w-[40px] px-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-sky-900 dark:text-sky-200 flex items-center justify-center transition-colors"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleToggleFullscreen}
+            aria-label="Keluar dari mode fullscreen"
+            className="min-h-[40px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 whitespace-nowrap transition-colors"
+          >
+            <Minimize2 className="w-4 h-4 shrink-0" />
+            <span>Keluar Fullscreen</span>
+          </button>
+        </div>
+      )}
+
+      <main
+        className={`flex-1 w-full mx-auto flex flex-col justify-center gap-3 ${
+          isFullscreen
+            ? "max-w-[min(99vw,1900px)] px-2 sm:px-5 py-2 sm:py-3"
+            : "max-w-[min(98vw,1720px)] px-2.5 sm:px-6 py-3 sm:py-5 2xl:py-7"
+        }`}
+      >
+        {/* Mobile-only non-sticky 3-tab switcher (hidden in fullscreen so book fills screen) */}
+        {!isFullscreen && (
+          <nav
+            aria-label="Navigasi bagian e-book"
+            className="md:hidden grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-amber-100/80 dark:bg-slate-800/90 border border-amber-200/80 dark:border-slate-700"
+          >
           <button
             type="button"
             onClick={() => handleSwitchTab("ebook")}
@@ -529,6 +630,7 @@ export default function App() {
             <span>Kuis Ceria</span>
           </button>
         </nav>
+        )}
 
         {activeTab === "ebook" && (
           <BookReader
@@ -539,6 +641,7 @@ export default function App() {
             autoPlay={autoPlay}
             ambienceEnabled={ambienceEnabled}
             activeAmbienceScene={activeAmbienceScene}
+            isFullscreen={isFullscreen}
             onSelectPage={(idx) => goToPage(idx)}
             onPrevPage={handlePrevPage}
             onNextPage={handleNextPage}
@@ -570,6 +673,8 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         isDark={isDark}
         onToggleDark={handleToggleDark}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
         textScale={textScale}
         onChangeTextScale={setTextScale}
         voiceSettings={voiceSettings}

@@ -25,6 +25,7 @@ interface BookReaderProps {
   autoPlay: boolean;
   ambienceEnabled: boolean;
   activeAmbienceScene: AmbienceScene;
+  isFullscreen?: boolean;
   onSelectPage: (idx: number) => void;
   onPrevPage: () => void;
   onNextPage: () => void;
@@ -43,6 +44,7 @@ export function BookReader({
   autoPlay,
   ambienceEnabled,
   activeAmbienceScene,
+  isFullscreen = false,
   onSelectPage,
   onPrevPage,
   onNextPage,
@@ -140,7 +142,9 @@ export function BookReader({
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className={`w-full max-w-[min(96vw,1660px)] rounded-2xl sm:rounded-3xl bg-amber-800/90 dark:bg-slate-800/95 p-1.5 sm:p-3 2xl:p-4 shadow-xl border-2 sm:border-4 border-amber-900/35 dark:border-slate-700/80 transition-colors ${mobileTurnClass}`}
+        className={`w-full rounded-2xl sm:rounded-3xl bg-amber-800/90 dark:bg-slate-800/95 p-1.5 sm:p-3 2xl:p-4 shadow-xl border-2 sm:border-4 border-amber-900/35 dark:border-slate-700/80 transition-colors ${
+          isFullscreen ? "max-w-[min(98vw,1860px)]" : "max-w-[min(96vw,1660px)]"
+        } ${mobileTurnClass}`}
       >
         <div className="relative grid grid-cols-1 min-[900px]:grid-cols-12 rounded-xl sm:rounded-2xl overflow-hidden bg-[#FFFDF7] dark:bg-[#1B232C] border border-amber-200/70 dark:border-slate-700/60">
           {/* LEFT PAGE: Interactive Story Illustration */}
@@ -157,7 +161,13 @@ export function BookReader({
             </div>
 
             {/* Illustration Stage (3:4 aspect ratio, height-aware for HP/Tablet/PID) */}
-            <div className="relative mx-auto w-full max-w-[330px] sm:max-w-[390px] min-[900px]:max-w-[min(42vw,520px)] 2xl:max-w-[min(38vw,620px)] aspect-[3/4] max-h-[46dvh] min-[900px]:max-h-[64dvh] rounded-xl sm:rounded-2xl overflow-hidden border-2 sm:border-4 border-white dark:border-slate-700 shadow-md bg-amber-50 dark:bg-slate-800">
+            <div
+              className={`relative mx-auto w-full max-w-[330px] sm:max-w-[390px] min-[900px]:max-w-[min(42vw,520px)] 2xl:max-w-[min(38vw,620px)] aspect-[3/4] rounded-xl sm:rounded-2xl overflow-hidden border-2 sm:border-4 border-white dark:border-slate-700 shadow-md bg-amber-50 dark:bg-slate-800 ${
+                isFullscreen
+                  ? "max-h-[54dvh] min-[900px]:max-h-[75dvh]"
+                  : "max-h-[46dvh] min-[900px]:max-h-[64dvh]"
+              }`}
+            >
               {imgErrorPage === pageData.page ? (
                 <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-amber-50 to-emerald-50 dark:from-slate-800 dark:to-slate-900">
                   <ImageOff className="w-10 h-10 text-amber-600 dark:text-amber-400 mb-2" />

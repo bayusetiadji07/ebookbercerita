@@ -1,4 +1,4 @@
-import { CloudRain, Moon, MoonStar, Sparkles, Sun, Trees, Volume2, X } from "lucide-react";
+import { CloudRain, Maximize2, Minimize2, Moon, MoonStar, Sparkles, Sun, Trees, Volume2, X } from "lucide-react";
 import { AmbienceMode, VoiceSettings } from "../utils/soundEngine";
 
 export type TextScaleOption = 0.9 | 1 | 1.15 | 1.3;
@@ -8,6 +8,8 @@ interface SettingsModalProps {
   onClose: () => void;
   isDark: boolean;
   onToggleDark: () => void;
+  isFullscreen: boolean;
+  onToggleFullscreen: () => void;
   textScale: TextScaleOption;
   onChangeTextScale: (scale: TextScaleOption) => void;
   voiceSettings: VoiceSettings;
@@ -41,6 +43,8 @@ export function SettingsModal({
   onClose,
   isDark,
   onToggleDark,
+  isFullscreen,
+  onToggleFullscreen,
   textScale,
   onChangeTextScale,
   voiceSettings,
@@ -127,6 +131,20 @@ export function SettingsModal({
                 <span>Mode Malam</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              aria-pressed={isFullscreen}
+              className={`mt-2 w-full min-h-[44px] px-3 py-2 rounded-xl border text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
+                isFullscreen
+                  ? "bg-amber-500 border-amber-600 text-white"
+                  : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:border-slate-700 dark:text-slate-200"
+              }`}
+            >
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              <span>{isFullscreen ? "Keluar Mode Fullscreen" : "Aktifkan Mode Fullscreen (Layar Penuh)"}</span>
+            </button>
           </div>
 
           {/* Fluid Text Scale for HP / Tablet / PID */}
